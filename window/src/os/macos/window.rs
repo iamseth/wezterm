@@ -2338,6 +2338,7 @@ impl WindowView {
             screen_coords: cartesian_to_screen_point(screen_coords),
             mouse_buttons,
             modifiers,
+            is_touch: false,
         };
 
         if let Some(myself) = Self::get_this(this) {

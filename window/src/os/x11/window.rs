@@ -474,6 +474,7 @@ impl XWindowInner {
             screen_coords: ScreenPoint::new(root_x.try_into().unwrap(), root_y.try_into().unwrap()),
             modifiers: xkeysyms::modifiers_from_state(state.bits()),
             mouse_buttons: MouseButtons::default(),
+            is_touch: false,
         };
         self.do_mouse_event(event)
     }
@@ -731,6 +732,7 @@ impl XWindowInner {
                     ),
                     modifiers: xkeysyms::modifiers_from_state(motion.state().bits()),
                     mouse_buttons: MouseButtons::default(),
+                    is_touch: false,
                 };
                 self.do_mouse_event(event)?;
             }

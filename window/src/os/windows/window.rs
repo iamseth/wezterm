@@ -1757,6 +1757,7 @@ unsafe fn mouse_button(hwnd: HWND, msg: UINT, wparam: WPARAM, lparam: LPARAM) ->
         screen_coords: client_to_screen(hwnd, coords),
         mouse_buttons,
         modifiers,
+        is_touch: false,
     };
     inner
         .borrow_mut()
@@ -1807,6 +1808,7 @@ unsafe fn nc_mouse_button(
         screen_coords: client_to_screen(hwnd, coords),
         mouse_buttons,
         modifiers,
+        is_touch: false,
     };
     inner
         .borrow_mut()
@@ -1840,6 +1842,7 @@ unsafe fn mouse_move(hwnd: HWND, _msg: UINT, wparam: WPARAM, lparam: LPARAM) -> 
         screen_coords: client_to_screen(hwnd, coords),
         mouse_buttons,
         modifiers,
+        is_touch: false,
     };
 
     inner.events.dispatch(WindowEvent::MouseEvent(event));
@@ -1876,6 +1879,7 @@ unsafe fn nc_mouse_move(hwnd: HWND, _msg: UINT, wparam: WPARAM, lparam: LPARAM) 
         screen_coords: client_to_screen(hwnd, coords),
         mouse_buttons,
         modifiers,
+        is_touch: false,
     };
 
     inner.events.dispatch(WindowEvent::MouseEvent(event));
@@ -1968,6 +1972,7 @@ unsafe fn mouse_wheel(hwnd: HWND, msg: UINT, wparam: WPARAM, lparam: LPARAM) -> 
         screen_coords,
         mouse_buttons,
         modifiers,
+        is_touch: false,
     };
     inner
         .borrow_mut()

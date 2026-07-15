@@ -553,7 +553,11 @@ impl super::TermWindow {
                 | TabBarItem::NewTabButton { .. } => {}
             },
             WMEK::VertWheel(n) => {
-                if self.config.mouse_wheel_scrolls_tabs {
+                // Wheel events synthesized from a touchscreen drag arrive
+                // continuously (one per few px of finger travel), so treating
+                // them as tab-switch requests would rapidly cycle through
+                // tabs; only discrete pointer wheels switch tabs.
+                if self.config.mouse_wheel_scrolls_tabs && !event.is_touch {
                     self.activate_tab_relative(if n < 1 { 1 } else { -1 }, true)
                         .ok();
                 }

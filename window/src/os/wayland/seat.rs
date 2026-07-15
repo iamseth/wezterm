@@ -1,7 +1,7 @@
 use smithay_client_toolkit::seat::pointer::ThemeSpec;
 use smithay_client_toolkit::seat::{Capability, SeatHandler, SeatState};
 use wayland_client::protocol::wl_seat::WlSeat;
-use wayland_client::{Connection, QueueHandle};
+use wayland_client::{Connection, Proxy, QueueHandle};
 
 use crate::wayland::keyboard::KeyboardData;
 use crate::wayland::pointer::PointerUserData;
@@ -51,9 +51,12 @@ impl SeatHandler for WaylandState {
                     .expect("Failed to create pointer");
                 self.pointer = Some(pointer);
             }
-            Capability::Touch /* if self.touch.is_none() */ => {
+            Capability::Touch if self.touch.is_none() => {
                 log::trace!("Setting touch capability");
-                // TODO
+                match self.seat.get_touch(qh, &seat) {
+                    Ok(touch) => self.touch = Some(touch),
+                    Err(err) => log::error!("Failed to create touch: {err:#}"),
+                }
             }
             _ => {}
         }
@@ -88,7 +91,15 @@ impl SeatHandler for WaylandState {
             }
             Capability::Touch => {
                 log::trace!("Lost touch capability");
-                // Nothing to do here. (yet)
+                if let Some(touch) = self.touch.take() {
+                    // wl_touch::release() is a destructor request that only
+                    // exists since wl_touch version 3; sending it to an older
+                    // touch object is a fatal protocol error, so just drop it.
+                    if touch.version() >= 3 {
+                        touch.release();
+                    }
+                }
+                self.touch_scroll.cancel();
             }
             _ => {}
         }
