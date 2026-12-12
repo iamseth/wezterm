@@ -293,3 +293,47 @@ fn start_momentum(window_id: usize, generation: usize, mut velocity: f64, positi
     })
     .detach();
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn drag_preserves_fractional_lines_in_both_directions() {
+        let mut scroll = TouchScroll::default();
+        assert_eq!(scroll.take_lines(0.75 * PIXELS_PER_LINE), 0);
+        assert_eq!(scroll.take_lines(1.5 * PIXELS_PER_LINE), 2);
+        assert_eq!(scroll.take_lines(-PIXELS_PER_LINE), 0);
+        assert_eq!(scroll.take_lines(-0.25 * PIXELS_PER_LINE), -1);
+    }
+
+    #[test]
+    fn cancel_invalidates_momentum_and_clears_partial_line() {
+        let mut scroll = TouchScroll::default();
+        let generation = scroll.generation;
+        scroll.take_lines(0.75 * PIXELS_PER_LINE);
+        scroll.cancel();
+        assert_ne!(scroll.generation, generation);
+        assert_eq!(scroll.take_lines(0.5 * PIXELS_PER_LINE), 0);
+    }
+
+    #[test]
+    fn fling_velocity_uses_only_recent_travel_and_elapsed_time() {
+        let mut touch = ActiveTouch {
+            id: 0,
+            window_id: 0,
+            last_pos: (0.0, 0.0),
+            last_time: 0,
+            samples: VecDeque::new(),
+        };
+        assert_eq!(touch.release_velocity(), 0.0);
+        touch.push_sample(100.0, 1.0);
+        for _ in 1..VELOCITY_SAMPLE_WINDOW {
+            touch.push_sample(-2.0, 4.0);
+        }
+        touch.push_sample(0.0, 8.0);
+        let travel = -2.0 * (VELOCITY_SAMPLE_WINDOW - 1) as f64;
+        let elapsed = 4.0 * (VELOCITY_SAMPLE_WINDOW - 1) as f64 + 8.0;
+        assert_eq!(touch.release_velocity(), travel / elapsed);
+    }
+}
