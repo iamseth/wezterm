@@ -1,7 +1,7 @@
 //! Touchscreen scrolling for the Wayland backend.
 //!
 //! A single-finger drag on the terminal surface is translated into vertical
-//! scroll-wheel events (`MouseEventKind::VertWheel`) so that it reuses the
+//! scroll-wheel events (`MouseEventKind::VertScrollLines`) so that it reuses the
 //! existing scrollback machinery in the GUI layer.  When the finger is lifted
 //! with sufficient velocity we keep emitting scroll events with a decaying
 //! velocity to produce a kinetic / inertial "fling" that feels native.

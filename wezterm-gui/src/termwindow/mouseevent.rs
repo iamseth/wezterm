@@ -3,7 +3,7 @@ use crate::termwindow::{
     GuiWin, MouseCapture, PositionedSplit, ScrollHit, TermWindowNotif, UIItem, UIItemType, TMB,
 };
 use ::window::{
-    MouseButtons as WMB, MouseCursor, MouseEvent, MouseEventKind as WMEK, MousePress,
+    CursorIcon, MouseButtons as WMB, MouseEvent, MouseEventKind as WMEK, MousePress,
     WindowDecorations, WindowOps, WindowState,
 };
 use config::keyassignment::{KeyAssignment, MouseEventTrigger, SpawnTabDomain};
@@ -247,7 +247,7 @@ impl super::TermWindow {
     pub fn mouse_leave_impl(&mut self, context: &dyn WindowOps) {
         self.current_mouse_event = None;
         self.update_title();
-        context.set_cursor(Some(MouseCursor::Arrow));
+        context.set_cursor(Some(CursorIcon::Default));
         context.invalidate();
     }
 
@@ -398,7 +398,7 @@ impl super::TermWindow {
             }
             _ => {}
         }
-        context.set_cursor(Some(MouseCursor::Arrow));
+        context.set_cursor(Some(CursorIcon::Default));
     }
 
     fn do_new_tab_button_click(&mut self, button: MousePress) {
@@ -552,7 +552,7 @@ impl super::TermWindow {
                 | TabBarItem::Tab { .. }
                 | TabBarItem::NewTabButton { .. } => {}
             },
-            WMEK::VertWheel(n) => {
+            WMEK::VertScrollLines(n) => {
                 // Wheel events synthesized from a touchscreen drag arrive
                 // continuously (one per few px of finger travel), so treating
                 // them as tab-switch requests would rapidly cycle through
@@ -564,7 +564,7 @@ impl super::TermWindow {
             }
             _ => {}
         }
-        context.set_cursor(Some(MouseCursor::Arrow));
+        context.set_cursor(Some(CursorIcon::Default));
     }
 
     pub fn mouse_event_above_scroll_thumb(
@@ -589,7 +589,7 @@ impl super::TermWindow {
             );
             context.invalidate();
         }
-        context.set_cursor(Some(MouseCursor::Arrow));
+        context.set_cursor(Some(CursorIcon::Default));
     }
 
     pub fn mouse_event_below_scroll_thumb(
@@ -614,7 +614,7 @@ impl super::TermWindow {
             );
             context.invalidate();
         }
-        context.set_cursor(Some(MouseCursor::Arrow));
+        context.set_cursor(Some(CursorIcon::Default));
     }
 
     pub fn mouse_event_scroll_thumb(
@@ -629,7 +629,7 @@ impl super::TermWindow {
             // self.scroll_drag_start = Some(from_top);
             self.dragging = Some((item, event));
         }
-        context.set_cursor(Some(MouseCursor::Arrow));
+        context.set_cursor(Some(CursorIcon::Default));
     }
 
     pub fn mouse_event_split(
@@ -640,8 +640,8 @@ impl super::TermWindow {
         context: &dyn WindowOps,
     ) {
         context.set_cursor(Some(match &split.direction {
-            SplitDirection::Horizontal => MouseCursor::SizeLeftRight,
-            SplitDirection::Vertical => MouseCursor::SizeUpDown,
+            SplitDirection::Horizontal => CursorIcon::EwResize,
+            SplitDirection::Vertical => CursorIcon::NsResize,
         }));
 
         if event.kind == WMEK::Press(MousePress::Left) {
@@ -699,8 +699,8 @@ impl super::TermWindow {
                                 context.invalidate();
                             }
                         }
-                        WMEK::Release(_) | WMEK::HorzWheel(_) => {}
-                        WMEK::VertWheel(_) => {
+                        WMEK::Release(_) | WMEK::HorzScrollCols(_) => {}
+                        WMEK::VertScrollLines(_) => {
                             // Let wheel events route to the hovered pane,
                             // even if it doesn't have focus
                             pane = Arc::clone(&pos.pane);
@@ -759,7 +759,10 @@ impl super::TermWindow {
         }
 
         let allow_action = if self.is_click_to_focus_window || !is_focused {
-            matches!(&event.kind, WMEK::VertWheel(_) | WMEK::HorzWheel(_))
+            matches!(
+                &event.kind,
+                WMEK::VertScrollLines(_) | WMEK::HorzScrollCols(_)
+            )
         } else {
             true
         };
@@ -840,11 +843,11 @@ impl super::TermWindow {
         context.set_cursor(Some(if self.current_highlight.is_some() {
             // When hovering over a hyperlink, show an appropriate
             // mouse cursor to give the cue that it is clickable
-            MouseCursor::Hand
+            CursorIcon::Pointer
         } else if pane.is_mouse_grabbed() || outside_window {
-            MouseCursor::Arrow
+            CursorIcon::Default
         } else {
-            MouseCursor::Text
+            CursorIcon::Text
         }));
 
         let event_trigger_type = match &event.kind {
@@ -894,26 +897,28 @@ impl super::TermWindow {
                     None
                 }
             }
-            WMEK::VertWheel(amount) => Some(match *amount {
+            WMEK::VertScrollLines(amount) => Some(match *amount {
                 0 => return,
                 1.. => MouseEventTrigger::Down {
                     streak: 1,
-                    button: MouseButton::WheelUp(*amount as usize),
+                    button: MouseButton::WheelUp(amount.unsigned_abs() as usize),
                 },
+                // Wheel buttons take a magnitude; the sign only picks the direction.
                 _ => MouseEventTrigger::Down {
                     streak: 1,
-                    button: MouseButton::WheelDown(-amount as usize),
+                    button: MouseButton::WheelDown(amount.unsigned_abs() as usize),
                 },
             }),
-            WMEK::HorzWheel(amount) => Some(match *amount {
+            WMEK::HorzScrollCols(amount) => Some(match *amount {
                 0 => return,
                 1.. => MouseEventTrigger::Down {
                     streak: 1,
-                    button: MouseButton::WheelLeft(*amount as usize),
+                    button: MouseButton::WheelLeft(amount.unsigned_abs() as usize),
                 },
+                // Wheel buttons take a magnitude; the sign only picks the direction.
                 _ => MouseEventTrigger::Down {
                     streak: 1,
-                    button: MouseButton::WheelRight(-amount as usize),
+                    button: MouseButton::WheelRight(amount.unsigned_abs() as usize),
                 },
             }),
         };
@@ -995,7 +1000,7 @@ impl super::TermWindow {
         let mouse_event = wezterm_term::MouseEvent {
             kind: match event.kind {
                 WMEK::Move => TMEK::Move,
-                WMEK::VertWheel(_) | WMEK::HorzWheel(_) | WMEK::Press(_) => TMEK::Press,
+                WMEK::VertScrollLines(_) | WMEK::HorzScrollCols(_) | WMEK::Press(_) => TMEK::Press,
                 WMEK::Release(_) => TMEK::Release,
             },
             button: match event.kind {
@@ -1011,18 +1016,18 @@ impl super::TermWindow {
                         TMB::None
                     }
                 }
-                WMEK::VertWheel(amount) => {
+                WMEK::VertScrollLines(amount) => {
                     if amount > 0 {
-                        TMB::WheelUp(amount as usize)
+                        TMB::WheelUp(amount.unsigned_abs() as usize)
                     } else {
-                        TMB::WheelDown((-amount) as usize)
+                        TMB::WheelDown(amount.unsigned_abs() as usize)
                     }
                 }
-                WMEK::HorzWheel(amount) => {
+                WMEK::HorzScrollCols(amount) => {
                     if amount > 0 {
-                        TMB::WheelLeft(amount as usize)
+                        TMB::WheelLeft(amount.unsigned_abs() as usize)
                     } else {
-                        TMB::WheelRight((-amount) as usize)
+                        TMB::WheelRight(amount.unsigned_abs() as usize)
                     }
                 }
             },
